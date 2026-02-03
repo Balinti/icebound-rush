@@ -20,16 +20,16 @@ export default function AuthButton() {
   }, []);
 
   if (loading) {
-    return <span className="text-gray-400">...</span>;
+    return <span className="text-white/40">...</span>;
   }
 
   if (user) {
     return (
       <div className="flex items-center gap-3">
-        <span className="text-sm text-gray-600 hidden md:inline">{user.email}</span>
+        <span className="text-sm text-white/60 hidden md:inline">{user.email}</span>
         <button
           onClick={signOut}
-          className="text-sm bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-full font-medium transition-all"
+          className="text-sm bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full font-medium transition-all border border-white/10"
         >
           Sign Out
         </button>
@@ -40,7 +40,7 @@ export default function AuthButton() {
   return (
     <button
       onClick={() => router.push('/signin')}
-      className="flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium py-2 px-4 rounded-full shadow-sm hover:shadow-md transition-all"
+      className="flex items-center gap-2 bg-white/10 border border-white/20 hover:bg-white/20 text-white text-sm font-medium py-2 px-4 rounded-full shadow-sm hover:shadow-md transition-all backdrop-blur-md"
     >
       <svg className="w-4 h-4" viewBox="0 0 24 24">
         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
