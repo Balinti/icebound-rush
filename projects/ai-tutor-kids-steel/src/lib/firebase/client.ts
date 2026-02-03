@@ -82,6 +82,39 @@ export async function trackLogin(userId: string, email: string) {
   }
 }
 
+export async function saveProgress(userId: string, data: { totalStars: number; moduleStars: Record<string, number>; streak: number }) {
+  const db = getDb();
+  const progressRef = doc(db, COLLECTIONS.progress, userId);
+  try {
+    await setDoc(progressRef, {
+      ...data,
+      updatedAt: serverTimestamp(),
+      app: APP_SLUG,
+    }, { merge: true });
+  } catch (error) {
+    console.error('Error saving progress:', error);
+  }
+}
+
+export async function loadProgress(userId: string): Promise<{ totalStars: number; moduleStars: Record<string, number>; streak: number } | null> {
+  const db = getDb();
+  const progressRef = doc(db, COLLECTIONS.progress, userId);
+  try {
+    const snap = await getDoc(progressRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      return {
+        totalStars: data.totalStars || 0,
+        moduleStars: data.moduleStars || {},
+        streak: data.streak || 0,
+      };
+    }
+  } catch (error) {
+    console.error('Error loading progress:', error);
+  }
+  return null;
+}
+
 export {
   collection,
   doc,

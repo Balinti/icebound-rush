@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import AuthButton from '@/components/AuthButton';
+import { getCurrentUser, saveProgress, loadProgress } from '@/lib/firebase/client';
 
 // ─── Types ───
-type ModuleName = 'alphabet' | 'numbers' | 'shapes' | 'colors' | 'language' | 'animals' | 'stories';
+type ModuleName = 'alphabet' | 'numbers' | 'shapes' | 'colors' | 'language' | 'animals' | 'stories' | 'math' | 'music';
 
 // ─── Sound helper ───
 function playSound(type: 'click' | 'correct' | 'wrong' | 'star') {
@@ -1080,6 +1081,312 @@ function StoriesModule({ onStars }: { onStars: (n: number) => void }) {
   );
 }
 
+// ─── Math Challenge Module (NEW) ───
+function MathModule({ onStars }: { onStars: (n: number) => void }) {
+  const [level, setLevel] = useState(1);
+  const [problem, setProblem] = useState({ a: 0, b: 0, op: '+', answer: 0 });
+  const [options, setOptions] = useState<number[]>([]);
+  const [feedback, setFeedback] = useState<{ msg: string; type: 'correct' | 'wrong' } | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [totalSolved, setTotalSolved] = useState(0);
+
+  const generateProblem = useCallback((lvl: number) => {
+    const ops = lvl <= 5 ? ['+'] : lvl <= 10 ? ['+', '-'] : ['+', '-', '×'];
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    let a: number, b: number, answer: number;
+    const maxNum = Math.min(5 + lvl * 2, 20);
+    if (op === '+') {
+      a = Math.floor(Math.random() * maxNum) + 1;
+      b = Math.floor(Math.random() * maxNum) + 1;
+      answer = a + b;
+    } else if (op === '-') {
+      a = Math.floor(Math.random() * maxNum) + 2;
+      b = Math.floor(Math.random() * a) + 1;
+      answer = a - b;
+    } else {
+      a = Math.floor(Math.random() * Math.min(lvl, 10)) + 1;
+      b = Math.floor(Math.random() * 5) + 1;
+      answer = a * b;
+    }
+    const opts = new Set([answer]);
+    while (opts.size < 4) {
+      const wrong = answer + Math.floor(Math.random() * 7) - 3;
+      if (wrong !== answer && wrong >= 0) opts.add(wrong);
+    }
+    setProblem({ a, b, op, answer });
+    setOptions(Array.from(opts).sort(() => Math.random() - 0.5));
+    setFeedback(null);
+    setAnswered(false);
+  }, []);
+
+  useEffect(() => {
+    generateProblem(level);
+  }, [level, generateProblem]);
+
+  function checkAnswer(selected: number) {
+    if (answered) return;
+    if (selected === problem.answer) {
+      setAnswered(true);
+      onStars(1);
+      playSound('correct');
+      triggerConfetti();
+      const newStreak = streak + 1;
+      setStreak(newStreak);
+      setTotalSolved(t => t + 1);
+      const levelUp = newStreak % 3 === 0;
+      setFeedback({ msg: levelUp ? `🎉 Level Up! You're on Level ${level + 1}!` : `🎉 Correct! ${problem.a} ${problem.op} ${problem.b} = ${problem.answer}`, type: 'correct' });
+      setTimeout(() => {
+        if (levelUp) setLevel(l => Math.min(l + 1, 20));
+        else generateProblem(level);
+      }, 1500);
+    } else {
+      playSound('wrong');
+      setStreak(0);
+      setFeedback({ msg: `Not quite! Try again!`, type: 'wrong' });
+    }
+  }
+
+  const opEmoji = problem.op === '+' ? '➕' : problem.op === '-' ? '➖' : '✖️';
+
+  return (
+    <div className="text-center">
+      <div className="flex justify-center gap-4 mb-6 stagger-children">
+        <div className="glass-card rounded-2xl px-4 py-2 text-center">
+          <div className="text-sm text-white/50">Level</div>
+          <div className="text-2xl font-bold text-violet-400">{level}</div>
+        </div>
+        <div className="glass-card rounded-2xl px-4 py-2 text-center">
+          <div className="text-sm text-white/50">Streak</div>
+          <div className="text-2xl font-bold text-orange-400">🔥 {streak}</div>
+        </div>
+        <div className="glass-card rounded-2xl px-4 py-2 text-center">
+          <div className="text-sm text-white/50">Solved</div>
+          <div className="text-2xl font-bold text-green-400">{totalSolved}</div>
+        </div>
+      </div>
+
+      <div className="bg-gradient-to-br from-violet-500 to-fuchsia-600 rounded-3xl p-8 mb-6 inline-block shadow-2xl shadow-violet-500/20">
+        <div className="text-white/60 text-lg mb-2">Solve this!</div>
+        <div className="flex items-center justify-center gap-4">
+          <span className="text-[5rem] leading-none font-bold text-white">{problem.a}</span>
+          <span className="text-4xl">{opEmoji}</span>
+          <span className="text-[5rem] leading-none font-bold text-white">{problem.b}</span>
+          <span className="text-4xl text-white/60">=</span>
+          <span className="text-[5rem] leading-none font-bold text-white/30">?</span>
+        </div>
+      </div>
+
+      {feedback && <FeedbackBanner message={feedback.msg} type={feedback.type} />}
+
+      <div className="glass-card rounded-3xl p-6 mb-6 max-w-md mx-auto">
+        <p className="text-lg font-bold text-white mb-4">Pick the answer!</p>
+        <div className="grid grid-cols-2 gap-3">
+          {options.map(opt => (
+            <button key={opt} onClick={() => checkAnswer(opt)}
+              disabled={answered}
+              className={`text-3xl font-bold py-4 rounded-2xl shadow-lg transition-all ${
+                answered && opt === problem.answer
+                  ? 'bg-green-500 text-white scale-105 shadow-green-500/30'
+                  : answered
+                  ? 'bg-white/5 text-white/30 cursor-not-allowed'
+                  : 'bg-white/10 text-white hover:bg-white/20 hover:scale-105'
+              }`}>
+              {opt}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button onClick={() => generateProblem(level)}
+        className="bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white px-6 py-3 rounded-full font-bold shadow-lg shadow-violet-500/25 transition-all btn-glow hover:scale-105">
+        Skip →
+      </button>
+
+      <div className="mt-6 text-center">
+        <span className="text-white/60">Level {level} &middot; {totalSolved} problems solved</span>
+        <div className="w-full max-w-md mx-auto bg-white/10 rounded-full h-2 mt-2">
+          <div className="bg-gradient-to-r from-violet-500 to-fuchsia-500 h-2 rounded-full transition-all" style={{ width: `${Math.min((level / 20) * 100, 100)}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Music & Rhythm Module (NEW) ───
+const instruments = [
+  { name: 'Piano', emoji: '🎹', freq: [262, 294, 330, 349, 392, 440, 494, 523], notes: ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C\''] },
+  { name: 'Xylophone', emoji: '🎵', freq: [523, 587, 659, 698, 784, 880, 988, 1047], notes: ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C\''] },
+];
+
+const rhythmPatterns = [
+  { name: 'Twinkle Twinkle', pattern: [0, 0, 4, 4, 5, 5, 4, -1, 3, 3, 2, 2, 1, 1, 0], emoji: '⭐' },
+  { name: 'Hot Cross Buns', pattern: [2, 1, 0, -1, 2, 1, 0, -1, 0, 0, 1, 1, 2, 1, 0], emoji: '🍞' },
+  { name: 'Mary Had a Lamb', pattern: [2, 1, 0, 1, 2, 2, 2, -1, 1, 1, 1, -1, 2, 4, 4], emoji: '🐑' },
+  { name: 'Jingle Bells', pattern: [2, 2, 2, -1, 2, 2, 2, -1, 2, 4, 0, 1, 2], emoji: '🔔' },
+  { name: 'Do Re Mi', pattern: [0, 1, 2, 0, 2, 0, 2, -1, 1, 2, 3, 3, 2, 1, 3], emoji: '🎶' },
+];
+
+function MusicModule({ onStars }: { onStars: (n: number) => void }) {
+  const [instIdx, setInstIdx] = useState(0);
+  const [patternIdx, setPatternIdx] = useState(0);
+  const [playingIdx, setPlayingIdx] = useState(-1);
+  const [mode, setMode] = useState<'free' | 'learn'>('free');
+  const [learnStep, setLearnStep] = useState(0);
+  const [feedback, setFeedback] = useState<{ msg: string; type: 'correct' | 'wrong' } | null>(null);
+
+  const inst = instruments[instIdx];
+  const pattern = rhythmPatterns[patternIdx];
+
+  function playNote(noteIdx: number) {
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = inst.freq[noteIdx];
+      osc.type = instIdx === 0 ? 'triangle' : 'square';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.4);
+    } catch { /* audio not supported */ }
+    setPlayingIdx(noteIdx);
+    setTimeout(() => setPlayingIdx(-1), 300);
+  }
+
+  function playPattern() {
+    const notes = pattern.pattern;
+    notes.forEach((noteIdx, i) => {
+      setTimeout(() => {
+        if (noteIdx >= 0) {
+          playNote(noteIdx);
+        }
+      }, i * 400);
+    });
+  }
+
+  function handleLearnNote(noteIdx: number) {
+    if (mode !== 'learn') {
+      playNote(noteIdx);
+      return;
+    }
+    playNote(noteIdx);
+    const expected = pattern.pattern[learnStep];
+    if (expected < 0) {
+      setLearnStep(s => s + 1);
+      return;
+    }
+    if (noteIdx === expected) {
+      const nextStep = learnStep + 1;
+      // Skip rests
+      let actualNext = nextStep;
+      while (actualNext < pattern.pattern.length && pattern.pattern[actualNext] < 0) {
+        actualNext++;
+      }
+      if (actualNext >= pattern.pattern.length) {
+        onStars(2);
+        triggerConfetti();
+        playSound('star');
+        setFeedback({ msg: `🎉 You played "${pattern.name}" perfectly!`, type: 'correct' });
+        setLearnStep(0);
+        setTimeout(() => {
+          setFeedback(null);
+          setPatternIdx(p => (p + 1) % rhythmPatterns.length);
+        }, 2000);
+      } else {
+        setLearnStep(actualNext);
+        setFeedback(null);
+      }
+    } else {
+      playSound('wrong');
+      setFeedback({ msg: `Try the ${inst.notes[expected]} key!`, type: 'wrong' });
+    }
+  }
+
+  const noteColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500', 'bg-blue-500', 'bg-indigo-500', 'bg-purple-500', 'bg-pink-500'];
+
+  return (
+    <div className="text-center">
+      <div className="flex justify-center gap-3 mb-6">
+        <button onClick={() => setMode('free')}
+          className={`px-5 py-2 rounded-full font-bold transition-all ${mode === 'free' ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-lg' : 'bg-white/10 text-white/60 hover:bg-white/20'}`}>
+          🎹 Free Play
+        </button>
+        <button onClick={() => { setMode('learn'); setLearnStep(0); setFeedback(null); }}
+          className={`px-5 py-2 rounded-full font-bold transition-all ${mode === 'learn' ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-lg' : 'bg-white/10 text-white/60 hover:bg-white/20'}`}>
+          🎵 Learn Songs
+        </button>
+      </div>
+
+      <div className="flex justify-center gap-3 mb-6">
+        {instruments.map((ins, i) => (
+          <button key={ins.name} onClick={() => { setInstIdx(i); playSound('click'); }}
+            className={`px-4 py-2 rounded-full font-bold transition-all ${i === instIdx ? 'bg-white/20 text-white shadow-lg scale-105' : 'bg-white/5 text-white/50 hover:bg-white/10'}`}>
+            {ins.emoji} {ins.name}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'learn' && (
+        <div className="glass-card rounded-3xl p-5 mb-6 max-w-lg mx-auto">
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-lg font-bold text-white">{pattern.emoji} {pattern.name}</span>
+            <button onClick={playPattern}
+              className="bg-gradient-to-r from-rose-500 to-orange-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg hover:scale-105 transition-all">
+              ▶ Listen First
+            </button>
+          </div>
+          <div className="flex justify-center gap-1 flex-wrap">
+            {pattern.pattern.map((noteIdx, i) => (
+              <div key={i} className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                i === learnStep ? 'ring-2 ring-white scale-125' : ''
+              } ${i < learnStep ? 'bg-green-500/40 text-green-300' : noteIdx < 0 ? 'bg-white/5 text-white/20' : 'bg-white/10 text-white/60'}`}>
+                {noteIdx >= 0 ? inst.notes[noteIdx] : '—'}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {feedback && <FeedbackBanner message={feedback.msg} type={feedback.type} />}
+
+      {/* Piano/Xylophone keys */}
+      <div className="glass-card rounded-3xl p-6 mb-6 max-w-2xl mx-auto">
+        <div className="flex justify-center gap-2">
+          {inst.freq.map((_, i) => {
+            const isTarget = mode === 'learn' && pattern.pattern[learnStep] === i;
+            return (
+              <button key={i} onClick={() => handleLearnNote(i)}
+                className={`${noteColors[i]} w-14 h-24 md:w-16 md:h-28 rounded-xl shadow-lg transition-all font-bold text-white text-sm flex flex-col items-center justify-end pb-2 ${
+                  playingIdx === i ? 'scale-110 brightness-125 shadow-xl' : 'hover:scale-105'
+                } ${isTarget ? 'ring-2 ring-white animate-pulse-grow' : ''}`}>
+                <span className="text-lg">{inst.notes[i]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {mode === 'learn' && (
+        <div className="flex justify-center gap-2 flex-wrap mb-4">
+          {rhythmPatterns.map((p, i) => (
+            <button key={p.name} onClick={() => { setPatternIdx(i); setLearnStep(0); setFeedback(null); playSound('click'); }}
+              className={`text-2xl cursor-pointer transition-all hover:scale-125 ${i === patternIdx ? 'scale-125 animate-bounce-slow' : 'opacity-50'}`}>
+              {p.emoji}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-4 text-center">
+        <span className="text-white/60">{mode === 'free' ? 'Tap the keys to make music!' : `Song ${patternIdx + 1} of ${rhythmPatterns.length}`}</span>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main App ───
 const modules: { key: ModuleName; title: string; emoji: string; gradient: string; label: string }[] = [
   { key: 'alphabet', title: '🔤 Alphabet Fun', emoji: '🔤', gradient: 'from-red-500 to-pink-600', label: 'A to Z Fun!' },
@@ -1089,6 +1396,8 @@ const modules: { key: ModuleName; title: string; emoji: string; gradient: string
   { key: 'language', title: '🌍 World Languages', emoji: '🌍', gradient: 'from-orange-500 to-red-600', label: 'World Words!' },
   { key: 'animals', title: '🦁 Animal Kingdom', emoji: '🦁', gradient: 'from-amber-500 to-yellow-600', label: 'Explore Nature!' },
   { key: 'stories', title: '📖 Story Time', emoji: '📖', gradient: 'from-teal-500 to-cyan-600', label: 'Read & Learn!' },
+  { key: 'math', title: '🧮 Math Challenge', emoji: '🧮', gradient: 'from-violet-500 to-fuchsia-600', label: 'Solve & Level Up!' },
+  { key: 'music', title: '🎵 Music Lab', emoji: '🎵', gradient: 'from-rose-500 to-orange-600', label: 'Play & Create!' },
 ];
 
 export default function Home() {
@@ -1096,40 +1405,113 @@ export default function Home() {
   const [totalStars, setTotalStars] = useState(0);
   const [moduleStars, setModuleStars] = useState<Record<string, number>>({});
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [dailyStreak, setDailyStreak] = useState(0);
+  const [showMilestone, setShowMilestone] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem('aiKidsTutor_totalStars');
     const savedModule = localStorage.getItem('aiKidsTutor_moduleStars');
     if (saved) setTotalStars(parseInt(saved, 10));
     if (savedModule) setModuleStars(JSON.parse(savedModule));
+
+    // Daily streak tracking
+    const today = new Date().toDateString();
+    const lastVisit = localStorage.getItem('aiKidsTutor_lastVisit');
+    const savedStreak = parseInt(localStorage.getItem('aiKidsTutor_streak') || '0', 10);
+    if (lastVisit === today) {
+      setDailyStreak(savedStreak);
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+      const newStreak = lastVisit === yesterday ? savedStreak + 1 : 1;
+      setDailyStreak(newStreak);
+      localStorage.setItem('aiKidsTutor_streak', String(newStreak));
+      localStorage.setItem('aiKidsTutor_lastVisit', today);
+    }
+
+    // Load cloud progress if logged in
+    const user = getCurrentUser();
+    if (user?.id) {
+      loadProgress(user.id).then(cloud => {
+        if (cloud && cloud.totalStars > (parseInt(localStorage.getItem('aiKidsTutor_totalStars') || '0', 10))) {
+          setTotalStars(cloud.totalStars);
+          setModuleStars(cloud.moduleStars);
+          localStorage.setItem('aiKidsTutor_totalStars', String(cloud.totalStars));
+          localStorage.setItem('aiKidsTutor_moduleStars', JSON.stringify(cloud.moduleStars));
+        }
+      });
+    }
   }, []);
 
   const addStars = useCallback((moduleName: string, count: number) => {
     setTotalStars(prev => {
       const next = prev + count;
       localStorage.setItem('aiKidsTutor_totalStars', String(next));
+      // Milestone celebrations
+      const milestones = [10, 25, 50, 75, 100, 150, 200];
+      for (const m of milestones) {
+        if (prev < m && next >= m) {
+          setShowMilestone(`${m} Stars!`);
+          triggerConfetti();
+          playSound('star');
+          setTimeout(() => setShowMilestone(null), 3000);
+        }
+      }
       return next;
     });
     setModuleStars(prev => {
       const next = { ...prev, [moduleName]: (prev[moduleName] || 0) + count };
       localStorage.setItem('aiKidsTutor_moduleStars', JSON.stringify(next));
+      // Cloud sync
+      const user = getCurrentUser();
+      if (user?.id) {
+        const stars = parseInt(localStorage.getItem('aiKidsTutor_totalStars') || '0', 10);
+        saveProgress(user.id, { totalStars: stars, moduleStars: next, streak: dailyStreak });
+      }
       return next;
     });
-  }, []);
+  }, [dailyStreak]);
 
   const currentModuleInfo = activeModule ? modules.find(m => m.key === activeModule) : null;
 
   return (
     <div className="container mx-auto px-4 py-6 relative">
+      {/* Floating particles */}
+      {Array.from({ length: 12 }).map((_, i) => (
+        <div key={i} className="particle" style={{
+          left: `${Math.random() * 100}%`,
+          animationDuration: `${8 + Math.random() * 12}s`,
+          animationDelay: `${Math.random() * 8}s`,
+          width: `${3 + Math.random() * 4}px`,
+          height: `${3 + Math.random() * 4}px`,
+          background: ['rgba(168,85,247,0.3)', 'rgba(59,130,246,0.3)', 'rgba(236,72,153,0.3)', 'rgba(234,179,8,0.3)'][i % 4],
+        }} />
+      ))}
       {/* Background blobs */}
       <div className="blob w-72 h-72 bg-purple-600 top-0 -left-20" style={{ animationDelay: '0s' }} />
       <div className="blob w-96 h-96 bg-blue-600 top-40 -right-20" style={{ animationDelay: '2s' }} />
       <div className="blob w-64 h-64 bg-pink-600 bottom-20 left-1/3" style={{ animationDelay: '4s' }} />
 
+      {/* Milestone Popup */}
+      {showMilestone && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none">
+          <div className="animate-fade-in-up bg-gradient-to-br from-yellow-400 via-orange-500 to-pink-500 rounded-3xl p-8 shadow-2xl text-center">
+            <div className="text-6xl mb-2">🏆</div>
+            <div className="text-3xl font-bold text-white">{showMilestone}</div>
+            <div className="text-lg text-white/80">Amazing work!</div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="text-center mb-8 relative z-10">
-        <div className="flex justify-end items-center mb-4">
-          <AuthButton />
+        <div className="flex justify-between items-center mb-4">
+          {dailyStreak > 0 && (
+            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/10 rounded-full px-4 py-2">
+              <span className="text-xl">🔥</span>
+              <span className="text-sm font-bold text-orange-400">{dailyStreak} day{dailyStreak > 1 ? 's' : ''}</span>
+            </div>
+          )}
+          <div className="ml-auto"><AuthButton /></div>
         </div>
 
         <div className="animate-float inline-block text-6xl mb-4">🦊</div>
@@ -1143,12 +1525,13 @@ export default function Home() {
         <div className="mt-6 max-w-md mx-auto">
           <div className="flex justify-between items-center mb-2">
             <span className="text-sm font-medium text-white/70">Your Progress</span>
-            <span className="text-sm text-yellow-400 font-bold">{totalStars} ⭐</span>
+            <span className="text-sm text-yellow-400 font-bold animate-pulse-grow">{totalStars} ⭐</span>
           </div>
           <div className="w-full bg-white/10 rounded-full h-4 overflow-hidden">
             <div className="bg-gradient-to-r from-yellow-400 via-orange-400 to-pink-500 h-4 rounded-full transition-all duration-500 animate-shimmer"
-              style={{ width: `${Math.min((totalStars / 100) * 100, 100)}%` }} />
+              style={{ width: `${Math.min((totalStars / 200) * 100, 100)}%` }} />
           </div>
+          <div className="text-xs text-white/40 mt-1">{totalStars} / 200 stars to master</div>
         </div>
       </header>
 
@@ -1190,6 +1573,8 @@ export default function Home() {
           {activeModule === 'language' && <LanguageModule onStars={(n) => addStars('language', n)} />}
           {activeModule === 'animals' && <AnimalsModule onStars={(n) => addStars('animals', n)} />}
           {activeModule === 'stories' && <StoriesModule onStars={(n) => addStars('stories', n)} />}
+          {activeModule === 'math' && <MathModule onStars={(n) => addStars('math', n)} />}
+          {activeModule === 'music' && <MusicModule onStars={(n) => addStars('music', n)} />}
         </div>
       )}
 

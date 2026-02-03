@@ -12,4 +12,6 @@ export const APP_SLUG = 'ai-tutor-kids-steel';
 export const COLLECTIONS = {
   logins: 'logins',
   users: 'users',
+  progress: `apps/${APP_SLUG}/progress`,
+  sessions: `apps/${APP_SLUG}/sessions`,
 };
