@@ -5,7 +5,7 @@ import AuthButton from '@/components/AuthButton';
 import { getCurrentUser, saveProgress, loadProgress } from '@/lib/firebase/client';
 
 // ─── Types ───
-type ModuleName = 'alphabet' | 'numbers' | 'shapes' | 'colors' | 'language' | 'animals' | 'stories' | 'math' | 'music';
+type ModuleName = 'alphabet' | 'numbers' | 'shapes' | 'colors' | 'language' | 'animals' | 'stories' | 'math' | 'music' | 'science';
 
 // ─── Sound helper ───
 function playSound(type: 'click' | 'correct' | 'wrong' | 'star') {
@@ -1387,6 +1387,191 @@ function MusicModule({ onStars }: { onStars: (n: number) => void }) {
   );
 }
 
+// ─── Science Lab Module (NEW) ───
+const scienceData = [
+  { topic: 'Water Cycle', emoji: '💧', category: 'Earth Science',
+    fact: 'Water goes on a journey! It evaporates from oceans, forms clouds, and falls as rain.',
+    steps: ['☀️ Sun heats water', '💨 Water evaporates', '☁️ Clouds form', '🌧️ Rain falls', '🌊 Water flows back'],
+    question: 'What heats the water to start the water cycle?', options: ['The Sun', 'The Moon', 'The Wind'], answer: 'The Sun' },
+  { topic: 'Dinosaurs', emoji: '🦕', category: 'Paleontology',
+    fact: 'Dinosaurs lived on Earth for over 160 million years! Some were tiny and some were as tall as buildings.',
+    steps: ['🥚 Dinos hatched from eggs', '🌿 Some ate plants', '🍖 Some ate meat', '☄️ An asteroid hit Earth', '🦴 Fossils remain'],
+    question: 'How were baby dinosaurs born?', options: ['From eggs', 'From the ocean', 'From trees'], answer: 'From eggs' },
+  { topic: 'Solar System', emoji: '🪐', category: 'Space',
+    fact: 'Our solar system has 8 planets! Earth is the only one with liquid water on its surface.',
+    steps: ['☀️ The Sun is a star', '🪨 4 rocky planets', '💨 4 gas giants', '🌍 Earth has life', '🌌 Billions of stars exist'],
+    question: 'How many planets are in our solar system?', options: ['8', '12', '5'], answer: '8' },
+  { topic: 'Volcanoes', emoji: '🌋', category: 'Earth Science',
+    fact: 'Volcanoes are openings in Earth\'s surface. When they erupt, hot lava flows out!',
+    steps: ['🌍 Earth has a hot core', '🔥 Magma rises up', '💥 Pressure builds', '🌋 Volcano erupts', '🪨 Lava cools to rock'],
+    question: 'What comes out of a volcano?', options: ['Lava', 'Water', 'Ice'], answer: 'Lava' },
+  { topic: 'Butterflies', emoji: '🦋', category: 'Biology',
+    fact: 'Butterflies go through metamorphosis! They change from a caterpillar into a beautiful butterfly.',
+    steps: ['🥚 Egg is laid', '🐛 Caterpillar hatches', '🍃 Caterpillar eats leaves', '🫘 Chrysalis forms', '🦋 Butterfly emerges'],
+    question: 'What does a caterpillar become?', options: ['A butterfly', 'A bird', 'A fish'], answer: 'A butterfly' },
+  { topic: 'Magnets', emoji: '🧲', category: 'Physics',
+    fact: 'Magnets have two poles - north and south. Opposite poles attract, same poles repel!',
+    steps: ['🧲 Magnets have 2 poles', '🔴 North pole', '🔵 South pole', '💕 Opposites attract', '🚫 Same poles repel'],
+    question: 'What happens when opposite poles meet?', options: ['They attract', 'They repel', 'Nothing happens'], answer: 'They attract' },
+  { topic: 'Rainbows', emoji: '🌈', category: 'Light & Color',
+    fact: 'Rainbows happen when sunlight passes through raindrops and splits into 7 colors!',
+    steps: ['☀️ Sunlight enters drops', '💧 Light bends inside', '🔴🟠🟡 Colors split apart', '🟢🔵🟣 7 colors appear', '🌈 Rainbow forms!'],
+    question: 'How many colors are in a rainbow?', options: ['7', '3', '10'], answer: '7' },
+  { topic: 'Plants', emoji: '🌱', category: 'Biology',
+    fact: 'Plants make their own food using sunlight! This process is called photosynthesis.',
+    steps: ['🌱 Seed is planted', '💧 Water helps it grow', '☀️ Sun gives energy', '🌿 Leaves make food', '🌸 Plant blooms!'],
+    question: 'What do plants need to make food?', options: ['Sunlight', 'Music', 'Darkness'], answer: 'Sunlight' },
+  { topic: 'Human Body', emoji: '🫀', category: 'Biology',
+    fact: 'Your heart beats about 100,000 times every day! It pumps blood to every part of your body.',
+    steps: ['🫀 Heart pumps blood', '🫁 Lungs breathe air', '🧠 Brain thinks', '💪 Muscles move you', '🦴 Bones support you'],
+    question: 'How many times does your heart beat each day?', options: ['About 100,000', 'About 10', 'About 1 million'], answer: 'About 100,000' },
+  { topic: 'Weather', emoji: '⛈️', category: 'Earth Science',
+    fact: 'Lightning is super hot - 5 times hotter than the surface of the Sun!',
+    steps: ['☀️ Sun heats the air', '☁️ Warm air rises', '💨 Wind moves clouds', '⚡ Lightning strikes', '🌦️ Weather changes daily'],
+    question: 'Is lightning hotter or cooler than the Sun?', options: ['Hotter', 'Cooler', 'The same'], answer: 'Hotter' },
+  { topic: 'Ocean', emoji: '🌊', category: 'Marine Science',
+    fact: 'The ocean covers more than 70% of Earth! The deepest point is the Mariana Trench.',
+    steps: ['🌊 Oceans cover 70% of Earth', '🐠 Millions of species live there', '🐋 Whales are the biggest', '🪸 Coral reefs are cities', '🌑 Deep sea is dark'],
+    question: 'How much of Earth does the ocean cover?', options: ['More than 70%', 'About 10%', 'About 50%'], answer: 'More than 70%' },
+  { topic: 'Gravity', emoji: '🍎', category: 'Physics',
+    fact: 'Gravity is the force that keeps us on the ground! On the Moon, you could jump 6 times higher.',
+    steps: ['🍎 Things fall down', '🌍 Earth pulls everything', '🌙 Moon has less gravity', '🚀 Rockets escape gravity', '🪐 All planets have gravity'],
+    question: 'Where could you jump 6 times higher?', options: ['On the Moon', 'On Earth', 'On the Sun'], answer: 'On the Moon' },
+];
+
+function ScienceModule({ onStars }: { onStars: (n: number) => void }) {
+  const [idx, setIdx] = useState(0);
+  const [showQuiz, setShowQuiz] = useState(false);
+  const [feedback, setFeedback] = useState<{ msg: string; type: 'correct' | 'wrong' } | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [showAllSteps, setShowAllSteps] = useState(false);
+
+  const topic = scienceData[idx];
+
+  useEffect(() => {
+    setShowQuiz(false);
+    setFeedback(null);
+    setAnswered(false);
+    setStepIdx(0);
+    setShowAllSteps(false);
+  }, [idx]);
+
+  function checkAnswer(selected: string) {
+    if (answered) return;
+    if (selected === topic.answer) {
+      setAnswered(true);
+      onStars(1);
+      playSound('correct');
+      triggerConfetti();
+      setFeedback({ msg: '🎉 Brilliant scientist! You got it!', type: 'correct' });
+      setTimeout(() => {
+        setIdx(i => (i + 1) % scienceData.length);
+      }, 1500);
+    } else {
+      playSound('wrong');
+      setFeedback({ msg: 'Not quite! Think about what you learned.', type: 'wrong' });
+    }
+  }
+
+  function speakFact() {
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(topic.fact);
+      u.rate = 0.8;
+      speechSynthesis.speak(u);
+    }
+    playSound('click');
+  }
+
+  return (
+    <div className="text-center">
+      <div className="bg-gradient-to-br from-lime-500 to-teal-600 rounded-3xl p-8 mb-6 inline-block shadow-2xl shadow-lime-500/20">
+        <div className="text-[6rem] leading-none mb-2 animate-bounce-slow">{topic.emoji}</div>
+        <div className="text-3xl font-bold text-white">{topic.topic}</div>
+        <div className="text-sm text-white/70 mt-1">{topic.category}</div>
+      </div>
+
+      <div className="glass-card rounded-3xl p-6 mb-6 max-w-lg mx-auto shadow-lg">
+        <h3 className="text-xl font-bold text-white mb-3">Did You Know?</h3>
+        <p className="text-white/80 text-lg leading-relaxed">{topic.fact}</p>
+        <button onClick={speakFact}
+          className="mt-3 bg-gradient-to-r from-lime-500 to-teal-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg hover:scale-105 transition-all">
+          🔊 Listen
+        </button>
+      </div>
+
+      <div className="glass-card rounded-3xl p-6 mb-6 max-w-lg mx-auto shadow-lg">
+        <h3 className="text-lg font-bold text-white mb-4">How It Works</h3>
+        <div className="flex flex-col gap-3">
+          {topic.steps.map((step, i) => (
+            <div key={i}
+              className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-500 ${
+                showAllSteps || i <= stepIdx
+                  ? 'bg-white/10 opacity-100 translate-x-0'
+                  : 'opacity-0 translate-x-4'
+              }`}
+              style={{ transitionDelay: `${i * 150}ms` }}>
+              <div className="w-8 h-8 rounded-full bg-lime-500/20 flex items-center justify-center text-sm font-bold text-lime-400">{i + 1}</div>
+              <span className="text-white text-left">{step}</span>
+            </div>
+          ))}
+        </div>
+        {!showAllSteps && stepIdx < topic.steps.length - 1 ? (
+          <button onClick={() => { setStepIdx(s => s + 1); playSound('click'); }}
+            className="mt-4 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full text-sm font-bold transition-all">
+            Next Step →
+          </button>
+        ) : !showAllSteps ? (
+          <button onClick={() => { setShowAllSteps(true); setShowQuiz(true); playSound('star'); }}
+            className="mt-4 bg-gradient-to-r from-lime-500 to-teal-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg hover:scale-105 transition-all">
+            Take the Quiz! 🧪
+          </button>
+        ) : null}
+      </div>
+
+      {showQuiz && (
+        <div className="glass-card rounded-3xl p-6 mb-6 max-w-md mx-auto animate-fade-in-up">
+          <p className="text-lg font-bold text-white mb-4">{topic.question}</p>
+          {feedback && <FeedbackBanner message={feedback.msg} type={feedback.type} />}
+          <div className="flex flex-col gap-3">
+            {topic.options.map(opt => (
+              <button key={opt} onClick={() => checkAnswer(opt)}
+                disabled={answered}
+                className={`text-lg font-bold px-6 py-3 rounded-2xl shadow-lg transition-all ${
+                  answered && opt === topic.answer
+                    ? 'bg-green-500 text-white scale-105 shadow-green-500/30'
+                    : answered
+                    ? 'bg-white/5 text-white/30 cursor-not-allowed'
+                    : 'bg-white/10 text-white hover:bg-white/20 hover:scale-105'
+                }`}>
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-center gap-4">
+        <button onClick={() => { setIdx((idx - 1 + scienceData.length) % scienceData.length); playSound('click'); }}
+          className="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-full font-bold shadow-lg transition-all">
+          ← Previous
+        </button>
+        <button onClick={() => { setIdx((idx + 1) % scienceData.length); playSound('click'); }}
+          className="bg-gradient-to-r from-lime-500 to-teal-500 text-white px-6 py-3 rounded-full font-bold shadow-lg shadow-lime-500/25 transition-all btn-glow">
+          Next →
+        </button>
+      </div>
+
+      <div className="mt-6 text-center">
+        <span className="text-white/60">Topic {idx + 1} of {scienceData.length}</span>
+        <div className="w-full max-w-md mx-auto bg-white/10 rounded-full h-2 mt-2">
+          <div className="bg-gradient-to-r from-lime-500 to-teal-500 h-2 rounded-full transition-all" style={{ width: `${((idx + 1) / scienceData.length) * 100}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main App ───
 const modules: { key: ModuleName; title: string; emoji: string; gradient: string; label: string }[] = [
   { key: 'alphabet', title: '🔤 Alphabet Fun', emoji: '🔤', gradient: 'from-red-500 to-pink-600', label: 'A to Z Fun!' },
@@ -1398,6 +1583,7 @@ const modules: { key: ModuleName; title: string; emoji: string; gradient: string
   { key: 'stories', title: '📖 Story Time', emoji: '📖', gradient: 'from-teal-500 to-cyan-600', label: 'Read & Learn!' },
   { key: 'math', title: '🧮 Math Challenge', emoji: '🧮', gradient: 'from-violet-500 to-fuchsia-600', label: 'Solve & Level Up!' },
   { key: 'music', title: '🎵 Music Lab', emoji: '🎵', gradient: 'from-rose-500 to-orange-600', label: 'Play & Create!' },
+  { key: 'science', title: '🔬 Science Lab', emoji: '🔬', gradient: 'from-lime-500 to-teal-600', label: 'Discover & Explore!' },
 ];
 
 export default function Home() {
@@ -1520,9 +1706,10 @@ export default function Home() {
             AI Kids Tutor
           </span>
         </h1>
-        <p className="text-xl text-white/60">Learn, Play & Grow!</p>
+        <p className="text-xl text-white/60 typewriter mx-auto">Learn, Play & Grow!</p>
 
-        <div className="mt-6 max-w-md mx-auto">
+        <div className="mt-6 max-w-md mx-auto gradient-border p-[2px]">
+          <div className="bg-[#1a1740] rounded-[1.4rem] p-4">
           <div className="flex justify-between items-center mb-2">
             <span className="text-sm font-medium text-white/70">Your Progress</span>
             <span className="text-sm text-yellow-400 font-bold animate-pulse-grow">{totalStars} ⭐</span>
@@ -1532,6 +1719,7 @@ export default function Home() {
               style={{ width: `${Math.min((totalStars / 200) * 100, 100)}%` }} />
           </div>
           <div className="text-xs text-white/40 mt-1">{totalStars} / 200 stars to master</div>
+          </div>
         </div>
       </header>
 
@@ -1540,7 +1728,7 @@ export default function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8 stagger-children relative z-10">
           {modules.map(m => (
             <button key={m.key} onClick={() => { setActiveModule(m.key); playSound('click'); }}
-              className={`card-hover bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow`}>
+              className={`card-3d bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring' : ''}`}>
               <div className="text-5xl mb-2">{m.emoji}</div>
               <h3 className="text-xl font-bold">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
               <p className="text-sm opacity-80">{m.label}</p>
@@ -1556,7 +1744,7 @@ export default function Home() {
 
       {/* Module Content */}
       {activeModule && (
-        <div className="relative z-10 animate-fade-in-up">
+        <div className="relative z-10 page-enter">
           <div className="flex justify-between items-center mb-6">
             <button onClick={() => { setActiveModule(null); playSound('click'); }}
               className="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-full font-bold shadow-lg transition-all">
@@ -1575,6 +1763,7 @@ export default function Home() {
           {activeModule === 'stories' && <StoriesModule onStars={(n) => addStars('stories', n)} />}
           {activeModule === 'math' && <MathModule onStars={(n) => addStars('math', n)} />}
           {activeModule === 'music' && <MusicModule onStars={(n) => addStars('music', n)} />}
+          {activeModule === 'science' && <ScienceModule onStars={(n) => addStars('science', n)} />}
         </div>
       )}
 
