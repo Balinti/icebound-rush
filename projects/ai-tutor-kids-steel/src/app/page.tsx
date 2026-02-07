@@ -64,12 +64,12 @@ function triggerFloatingEmoji(emoji: string = '⭐') {
 // ─── Inline feedback banner ───
 function FeedbackBanner({ message, type }: { message: string; type: 'correct' | 'wrong' }) {
   return (
-    <div className={`animate-slide-up rounded-2xl p-4 mb-4 text-center text-xl font-bold shadow-lg ${
+    <div className={`animate-slide-up rounded-2xl p-4 mb-4 text-center text-xl font-bold shadow-lg backdrop-blur-sm ${
       type === 'correct'
-        ? 'bg-green-500/20 text-green-300 border border-green-500/30'
-        : 'bg-red-500/20 text-red-300 border border-red-500/30'
+        ? 'bg-green-500/20 text-green-300 border border-green-500/30 success-pulse'
+        : 'bg-red-500/20 text-red-300 border border-red-500/30 shake'
     }`}>
-      {message}
+      <span className={type === 'correct' ? 'inline-block animate-bounce-slow' : ''}>{message}</span>
     </div>
   );
 }
@@ -1742,9 +1742,9 @@ export default function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8 stagger-children relative z-10">
           {modules.map(m => (
             <button key={m.key} onClick={() => { setActiveModule(m.key); playSound('click'); }}
-              className={`card-3d btn-press bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring' : ''}`}>
-              <div className="text-5xl mb-2">{m.emoji}</div>
-              <h3 className="text-xl font-bold">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
+              className={`card-3d btn-press magnetic-btn bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring neon-border' : ''}`}>
+              <div className="text-5xl mb-2 icon-spin-hover">{m.emoji}</div>
+              <h3 className="text-xl font-bold text-glow-hover">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
               <p className="text-sm opacity-80">{m.label}</p>
               {moduleStars[m.key] ? (
                 <div className="absolute top-2 right-2 bg-black/20 rounded-full px-2 py-0.5 text-xs">
