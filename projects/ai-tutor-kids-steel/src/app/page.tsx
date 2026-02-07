@@ -50,6 +50,17 @@ function triggerConfetti() {
   }
 }
 
+function triggerFloatingEmoji(emoji: string = '⭐') {
+  const el = document.createElement('div');
+  el.className = 'emoji-float fixed text-4xl pointer-events-none z-[300]';
+  el.textContent = emoji;
+  el.style.left = '50%';
+  el.style.top = '50%';
+  el.style.marginLeft = '-20px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
 // ─── Inline feedback banner ───
 function FeedbackBanner({ message, type }: { message: string; type: 'correct' | 'wrong' }) {
   return (
@@ -1629,6 +1640,9 @@ export default function Home() {
   }, []);
 
   const addStars = useCallback((moduleName: string, count: number) => {
+    // Floating star effect
+    triggerFloatingEmoji('⭐');
+
     setTotalStars(prev => {
       const next = prev + count;
       localStorage.setItem('aiKidsTutor_totalStars', String(next));
@@ -1728,7 +1742,7 @@ export default function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8 stagger-children relative z-10">
           {modules.map(m => (
             <button key={m.key} onClick={() => { setActiveModule(m.key); playSound('click'); }}
-              className={`card-3d bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring' : ''}`}>
+              className={`card-3d btn-press bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring' : ''}`}>
               <div className="text-5xl mb-2">{m.emoji}</div>
               <h3 className="text-xl font-bold">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
               <p className="text-sm opacity-80">{m.label}</p>
