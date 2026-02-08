@@ -1,11 +1,56 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import AuthButton from '@/components/AuthButton';
 import { getCurrentUser, saveProgress, loadProgress } from '@/lib/firebase/client';
 
 // ─── Types ───
 type ModuleName = 'alphabet' | 'numbers' | 'shapes' | 'colors' | 'language' | 'animals' | 'stories' | 'math' | 'music' | 'science';
+
+// ─── Ripple effect on button click ───
+function useRipple() {
+  return (e: React.MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget;
+    const rect = btn.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    const size = Math.max(rect.width, rect.height);
+    ripple.style.width = ripple.style.height = `${size}px`;
+    ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+    ripple.style.position = 'absolute';
+    ripple.style.borderRadius = '50%';
+    ripple.style.background = 'rgba(255,255,255,0.35)';
+    ripple.style.transform = 'scale(0)';
+    ripple.style.animation = 'ripple 0.5s ease-out';
+    ripple.style.pointerEvents = 'none';
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 500);
+  };
+}
+
+// ─── Animated counter hook ───
+function useAnimatedCounter(target: number, duration = 600) {
+  const [display, setDisplay] = useState(target);
+  const prev = useRef(target);
+  useEffect(() => {
+    if (prev.current === target) return;
+    const start = prev.current;
+    const diff = target - start;
+    const startTime = performance.now();
+    let raf: number;
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      setDisplay(Math.round(start + diff * eased));
+      if (progress < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    prev.current = target;
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return display;
+}
 
 // ─── Sound helper ───
 function playSound(type: 'click' | 'correct' | 'wrong' | 'star') {
@@ -1604,6 +1649,8 @@ export default function Home() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [dailyStreak, setDailyStreak] = useState(0);
   const [showMilestone, setShowMilestone] = useState<string | null>(null);
+  const ripple = useRipple();
+  const animatedStars = useAnimatedCounter(totalStars);
 
   useEffect(() => {
     const saved = localStorage.getItem('aiKidsTutor_totalStars');
@@ -1726,13 +1773,13 @@ export default function Home() {
           <div className="bg-[#1a1740] rounded-[1.4rem] p-4">
           <div className="flex justify-between items-center mb-2">
             <span className="text-sm font-medium text-white/70">Your Progress</span>
-            <span className="text-sm text-yellow-400 font-bold animate-pulse-grow">{totalStars} ⭐</span>
+            <span className="text-sm text-yellow-400 font-bold animate-pulse-grow">{animatedStars} ⭐</span>
           </div>
           <div className="w-full bg-white/10 rounded-full h-4 overflow-hidden">
-            <div className="bg-gradient-to-r from-yellow-400 via-orange-400 to-pink-500 h-4 rounded-full transition-all duration-500 animate-shimmer"
-              style={{ width: `${Math.min((totalStars / 200) * 100, 100)}%` }} />
+            <div className="bg-gradient-to-r from-yellow-400 via-orange-400 to-pink-500 h-4 rounded-full transition-all duration-500 animate-shimmer progress-bar-glow"
+              style={{ width: `${Math.min((animatedStars / 200) * 100, 100)}%` }} />
           </div>
-          <div className="text-xs text-white/40 mt-1">{totalStars} / 200 stars to master</div>
+          <div className="text-xs text-white/40 mt-1">{animatedStars} / 200 stars to master</div>
           </div>
         </div>
       </header>
@@ -1741,7 +1788,7 @@ export default function Home() {
       {!activeModule && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8 stagger-children relative z-10">
           {modules.map(m => (
-            <button key={m.key} onClick={() => { setActiveModule(m.key); playSound('click'); }}
+            <button key={m.key} onClick={(e) => { ripple(e); setActiveModule(m.key); playSound('click'); }}
               className={`card-3d btn-press magnetic-btn bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring neon-border' : ''}`}>
               <div className="text-5xl mb-2 icon-spin-hover">{m.emoji}</div>
               <h3 className="text-xl font-bold text-glow-hover">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
