@@ -1628,6 +1628,74 @@ function ScienceModule({ onStars }: { onStars: (n: number) => void }) {
   );
 }
 
+// ─── Achievement Badges ───
+const badgeDefinitions: { id: string; emoji: string; title: string; description: string; condition: (stars: number, moduleStars: Record<string, number>, streak: number) => boolean }[] = [
+  { id: 'first_star', emoji: '🌟', title: 'First Star!', description: 'Earn your very first star', condition: (s) => s >= 1 },
+  { id: 'explorer', emoji: '🗺️', title: 'Explorer', description: 'Try 3 different modules', condition: (_, ms) => Object.keys(ms).length >= 3 },
+  { id: 'all_rounder', emoji: '🎯', title: 'All-Rounder', description: 'Try all 10 modules', condition: (_, ms) => Object.keys(ms).length >= 10 },
+  { id: 'star_10', emoji: '⭐', title: 'Rising Star', description: 'Earn 10 stars', condition: (s) => s >= 10 },
+  { id: 'star_50', emoji: '🌠', title: 'Shooting Star', description: 'Earn 50 stars', condition: (s) => s >= 50 },
+  { id: 'star_100', emoji: '💫', title: 'Superstar', description: 'Earn 100 stars', condition: (s) => s >= 100 },
+  { id: 'star_200', emoji: '👑', title: 'Grand Master', description: 'Earn 200 stars', condition: (s) => s >= 200 },
+  { id: 'streak_3', emoji: '🔥', title: 'On Fire', description: 'Visit 3 days in a row', condition: (_, __, st) => st >= 3 },
+  { id: 'streak_7', emoji: '🏆', title: 'Weekly Warrior', description: 'Visit 7 days in a row', condition: (_, __, st) => st >= 7 },
+  { id: 'math_master', emoji: '🧮', title: 'Math Whiz', description: 'Earn 10+ stars in Math', condition: (_, ms) => (ms['math'] || 0) >= 10 },
+  { id: 'bookworm', emoji: '📚', title: 'Bookworm', description: 'Earn 10+ stars in Stories', condition: (_, ms) => (ms['stories'] || 0) >= 10 },
+  { id: 'scientist', emoji: '🔬', title: 'Junior Scientist', description: 'Earn 10+ stars in Science', condition: (_, ms) => (ms['science'] || 0) >= 10 },
+];
+
+function AchievementBadges({ totalStars, moduleStars, streak, onClose }: { totalStars: number; moduleStars: Record<string, number>; streak: number; onClose: () => void }) {
+  const earned = badgeDefinitions.filter(b => b.condition(totalStars, moduleStars, streak));
+  const locked = badgeDefinitions.filter(b => !b.condition(totalStars, moduleStars, streak));
+
+  return (
+    <div className="fixed inset-0 z-[250] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="relative glass-card rounded-3xl p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto shadow-2xl border border-white/20"
+        onClick={e => e.stopPropagation()}>
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-white">🏅 Achievements</h2>
+          <button onClick={onClose} className="text-white/60 hover:text-white text-2xl transition-colors">&times;</button>
+        </div>
+        <p className="text-white/60 text-sm mb-4">{earned.length} / {badgeDefinitions.length} unlocked</p>
+        <div className="w-full bg-white/10 rounded-full h-2 mb-6">
+          <div className="bg-gradient-to-r from-yellow-400 to-amber-500 h-2 rounded-full transition-all duration-500"
+            style={{ width: `${(earned.length / badgeDefinitions.length) * 100}%` }} />
+        </div>
+        {earned.length > 0 && (
+          <>
+            <h3 className="text-sm font-bold text-yellow-400 mb-3 uppercase tracking-wider">Earned</h3>
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              {earned.map((b, i) => (
+                <div key={b.id} className="badge-unlock bg-gradient-to-br from-yellow-500/20 to-amber-500/10 border border-yellow-500/30 rounded-2xl p-3 text-center"
+                  style={{ animationDelay: `${i * 0.1}s` }}>
+                  <div className="text-3xl mb-1">{b.emoji}</div>
+                  <div className="text-sm font-bold text-white">{b.title}</div>
+                  <div className="text-xs text-white/50">{b.description}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {locked.length > 0 && (
+          <>
+            <h3 className="text-sm font-bold text-white/40 mb-3 uppercase tracking-wider">Locked</h3>
+            <div className="grid grid-cols-2 gap-3">
+              {locked.map(b => (
+                <div key={b.id} className="bg-white/5 border border-white/10 rounded-2xl p-3 text-center opacity-50">
+                  <div className="text-3xl mb-1 grayscale">🔒</div>
+                  <div className="text-sm font-bold text-white/60">{b.title}</div>
+                  <div className="text-xs text-white/40">{b.description}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main App ───
 const modules: { key: ModuleName; title: string; emoji: string; gradient: string; label: string }[] = [
   { key: 'alphabet', title: '🔤 Alphabet Fun', emoji: '🔤', gradient: 'from-red-500 to-pink-600', label: 'A to Z Fun!' },
@@ -1649,6 +1717,7 @@ export default function Home() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [dailyStreak, setDailyStreak] = useState(0);
   const [showMilestone, setShowMilestone] = useState<string | null>(null);
+  const [showAchievements, setShowAchievements] = useState(false);
   const ripple = useRipple();
   const animatedStars = useAnimatedCounter(totalStars);
 
@@ -1738,6 +1807,16 @@ export default function Home() {
       <div className="blob w-96 h-96 bg-blue-600 top-40 -right-20" style={{ animationDelay: '2s' }} />
       <div className="blob w-64 h-64 bg-pink-600 bottom-20 left-1/3" style={{ animationDelay: '4s' }} />
 
+      {/* Achievement Badges Modal */}
+      {showAchievements && (
+        <AchievementBadges
+          totalStars={totalStars}
+          moduleStars={moduleStars}
+          streak={dailyStreak}
+          onClose={() => setShowAchievements(false)}
+        />
+      )}
+
       {/* Milestone Popup */}
       {showMilestone && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none">
@@ -1752,12 +1831,21 @@ export default function Home() {
       {/* Header */}
       <header className="text-center mb-8 relative z-10">
         <div className="flex justify-between items-center mb-4">
-          {dailyStreak > 0 && (
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/10 rounded-full px-4 py-2">
-              <span className="text-xl">🔥</span>
-              <span className="text-sm font-bold text-orange-400">{dailyStreak} day{dailyStreak > 1 ? 's' : ''}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {dailyStreak > 0 && (
+              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/10 rounded-full px-4 py-2">
+                <span className="text-xl">🔥</span>
+                <span className="text-sm font-bold text-orange-400">{dailyStreak} day{dailyStreak > 1 ? 's' : ''}</span>
+              </div>
+            )}
+            <button onClick={() => { setShowAchievements(true); playSound('click'); }}
+              className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/10 rounded-full px-4 py-2 hover:bg-white/20 transition-all btn-press">
+              <span className="text-xl">🏅</span>
+              <span className="text-sm font-bold text-yellow-400">
+                {badgeDefinitions.filter(b => b.condition(totalStars, moduleStars, dailyStreak)).length}/{badgeDefinitions.length}
+              </span>
+            </button>
+          </div>
           <div className="ml-auto"><AuthButton /></div>
         </div>
 
@@ -1788,7 +1876,7 @@ export default function Home() {
       {!activeModule && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8 stagger-children relative z-10">
           {modules.map(m => (
-            <button key={m.key} onClick={(e) => { ripple(e); setActiveModule(m.key); playSound('click'); }}
+            <button key={m.key} onClick={(e) => { ripple(e); setActiveModule(m.key); playSound('click'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className={`card-3d btn-press magnetic-btn bg-gradient-to-br ${m.gradient} p-6 rounded-3xl text-white text-center cursor-pointer shadow-lg relative overflow-hidden btn-glow ${moduleStars[m.key] ? 'pulse-ring neon-border' : ''}`}>
               <div className="text-5xl mb-2 icon-spin-hover">{m.emoji}</div>
               <h3 className="text-xl font-bold text-glow-hover">{m.key.charAt(0).toUpperCase() + m.key.slice(1)}</h3>
@@ -1825,6 +1913,26 @@ export default function Home() {
           {activeModule === 'math' && <MathModule onStars={(n) => addStars('math', n)} />}
           {activeModule === 'music' && <MusicModule onStars={(n) => addStars('music', n)} />}
           {activeModule === 'science' && <ScienceModule onStars={(n) => addStars('science', n)} />}
+        </div>
+      )}
+
+      {/* Daily Tip (home screen only) */}
+      {!activeModule && (
+        <div className="relative z-10 mt-4 mb-8 max-w-lg mx-auto">
+          <div className="glass-card rounded-2xl p-4 text-center border border-white/10">
+            <span className="text-sm text-white/50">💡 Tip of the Day</span>
+            <p className="text-white/70 text-sm mt-1">
+              {[
+                'Practice a little every day — small steps lead to big learning!',
+                'Try a module you haven\'t explored yet. You might discover something amazing!',
+                'Making mistakes is part of learning. Keep going!',
+                'Share what you learned with a friend or family member!',
+                'Challenge yourself — try the Math module at a higher level!',
+                'Listen carefully in the Language module. Can you say the words?',
+                'Did you know? Reading stories helps you learn new words!',
+              ][new Date().getDay()]}
+            </p>
+          </div>
         </div>
       )}
 
